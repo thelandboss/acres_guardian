@@ -9,20 +9,6 @@
 #include <nfc/nfc_device.h>
 #include <infrared/worker/infrared_worker.h>
 
-const uint32_t ag_sub_freqs[AG_SUB_FREQS] = {
-    300000000,
-    303875000,
-    310000000,
-    315000000,
-    318000000,
-    390000000,
-    418000000,
-    433920000,
-    434420000,
-    868350000,
-    915000000,
-    925000000,
-};
 
 #define AG_SUB_NOTICE_DBM (-70)
 #define AG_SUB_ALERT_DBM  (-55)
@@ -512,13 +498,33 @@ static const NotificationSequence ag_click = {
     NULL,
 };
 
-// What usually sends on a frequency in the US. Short words so they fit the Flipper's screen.
+// What usually sends on a frequency where the user lives. Short words so they fit the Flipper's screen.
 // Normal means fixed infrastructure that is on all day, like cell towers, so it never flashes ALERT.
+static const char* ag_band_kind_eu(uint32_t k, bool* n) {
+    if(k >= 7910 && k <= 8210) {
+        *n = true;
+        return "cell tower";
+    }
+    if(k >= 8320 && k <= 8620) return "phone sends";
+    if(k >= 8630 && k <= 8700) return "868 device";
+    if(k >= 8760 && k <= 9150) return "phone sends";
+    if(k >= 4330 && k <= 4348) return "433 device";
+    if(k >= 4460 && k <= 4462) return "PMR radio";
+    if(k >= 3800 && k <= 4000) {
+        *n = true;
+        return "TETRA radio";
+    }
+    if(k >= 4300 && k < 4400) return "ham radio";
+    return "";
+}
+
 const char* ag_band_kind(uint32_t f, bool* normal) {
     uint32_t k = f / 100000; // in 0.1 MHz
     bool n = false;
     const char* s = "";
-    if(k >= 8690 && k <= 8940) {
+    if(ag_region == AgRegionEurope) {
+        s = ag_band_kind_eu(k, &n);
+    } else if(k >= 8690 && k <= 8940) {
         s = "cell tower";
         n = true;
     } else if(k >= 8510 && k < 8690) {
@@ -609,8 +615,9 @@ static const char* ag_bug_near(int8_t r) {
 // Like ag_alert, but never skipped: Sentry and Car Check can find two things within a few seconds.
 static void ag_alert_always(AgApp* app, uint8_t level, const char* tool, const char* text) {
     app->last_alert = furi_get_tick();
-    if(level >= 2) {
-        notification_message(app->notif, &sequence_single_vibro);
+    if(ag_alerts_mode == AgAlertsSilent) {
+    } else if(level >= 2) {
+        if(ag_alerts_mode == AgAlertsFull) notification_message(app->notif, &sequence_single_vibro);
         notification_message(app->notif, &sequence_blink_red_100);
     } else {
         notification_message(app->notif, &sequence_blink_blue_10);
@@ -771,7 +778,7 @@ static void ag_bug_core(AgApp* app, bool sentry) {
             if(gap > 1200) gap = 1200;
             if(furi_get_tick() - last_click > gap && now > -95) {
                 last_click = furi_get_tick();
-                notification_message(app->notif, &ag_click);
+                if(ag_alerts_mode == AgAlertsFull) notification_message(app->notif, &ag_click);
             }
             continue;
         }

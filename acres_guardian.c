@@ -14,7 +14,7 @@ void ag_status(AgApp* app, const char* fmt, ...) {
     char buf[AG_LINE_LEN];
     va_list args;
     va_start(args, fmt);
-    vsnprintf(buf, sizeof(buf), fmt, args);
+    vsnprintf(buf, sizeof(buf), T(fmt), args);
     va_end(args);
     with_view_model(app->tool_view, AgModel * m, { strlcpy(m->status, buf, AG_LINE_LEN); }, true);
 }
@@ -64,8 +64,10 @@ void ag_alert(AgApp* app, uint8_t level, const char* tool, const char* text) {
     uint32_t now = furi_get_tick();
     if(now - app->last_alert < furi_ms_to_ticks(3000) && app->last_alert != 0) return;
     app->last_alert = now;
-    if(level >= 2) {
-        notification_message(app->notif, &sequence_single_vibro);
+    // Alerts setting: buzz+light, light only, or silent. Findings are always logged.
+    if(ag_alerts_mode == AgAlertsSilent) {
+    } else if(level >= 2) {
+        if(ag_alerts_mode == AgAlertsFull) notification_message(app->notif, &sequence_single_vibro);
         notification_message(app->notif, &sequence_blink_red_100);
     } else {
         notification_message(app->notif, &sequence_blink_blue_10);
@@ -103,7 +105,7 @@ static void ag_run_sweep(AgApp* app) {
             char summary[AG_LINE_LEN] = {0};
             uint8_t level = 0;
             with_view_model(app->tool_view, AgModel * m, { m->stage = s; }, true);
-            ag_status(app, "Checking %s", stages[s]);
+            ag_status(app, "Checking %s", T(stages[s]));
             switch(s) {
             case 0:
                 ag_run_subghz(app, 6000, summary, &level);
@@ -155,7 +157,11 @@ static void ag_run_sweep(AgApp* app) {
             snprintf(done_line, sizeof(done_line), "Done: all 4 checks quiet");
         }
         ag_log(app, "Quick Sweep", done_line);
-        notification_message(app->notif, worst >= 2 ? &sequence_error : &sequence_success);
+        if(ag_alerts_mode == AgAlertsFull) {
+            notification_message(app->notif, worst >= 2 ? &sequence_error : &sequence_success);
+        } else if(ag_alerts_mode == AgAlertsLight) {
+            notification_message(app->notif, worst >= 2 ? &sequence_blink_red_100 : &sequence_blink_green_100);
+        }
         app->ok_pressed = false;
         while(!app->stop && !app->ok_pressed) furi_delay_ms(50);
         app->ok_pressed = false;
@@ -248,8 +254,8 @@ static const char* ag_tool_title(const AgModel* m) {
 static void ag_draw_header(Canvas* canvas, const AgModel* m) {
     canvas_set_color(canvas, ColorBlack);
     canvas_set_font(canvas, FontPrimary);
-    canvas_draw_str(canvas, 1, 9, ag_tool_title(m));
-    const char* badge = m->level >= 2 ? "ALERT" : (m->level == 1 ? "SEEN" : "OK");
+    canvas_draw_str(canvas, 1, 9, T(ag_tool_title(m)));
+    const char* badge = m->level >= 2 ? T("ALERT") : (m->level == 1 ? T("SEEN") : "OK");
     canvas_set_font(canvas, FontSecondary);
     uint16_t w = canvas_string_width(canvas, badge) + 4;
     if(m->level >= 2 && (m->tick & 2)) {
@@ -289,7 +295,7 @@ static void ag_draw_subghz(Canvas* canvas, const AgModel* m) {
     if(m->jamming) {
         canvas_draw_rbox(canvas, 14, 15, 100, 11, 2);
         canvas_set_color(canvas, ColorWhite);
-        canvas_draw_str_aligned(canvas, 64, 21, AlignCenter, AlignCenter, "POSSIBLE JAMMING");
+        canvas_draw_str_aligned(canvas, 64, 21, AlignCenter, AlignCenter, T("POSSIBLE JAMMING"));
         canvas_set_color(canvas, ColorBlack);
     } else if(m->best_rssi > -127) {
         uint32_t f = ag_sub_freqs[m->best_idx];
@@ -304,18 +310,18 @@ static void ag_draw_field(Canvas* canvas, const AgModel* m) {
         canvas_draw_rbox(canvas, 6, 16, 116, 18, 3);
         canvas_set_color(canvas, ColorWhite);
         canvas_set_font(canvas, FontPrimary);
-        canvas_draw_str_aligned(canvas, 64, 25, AlignCenter, AlignCenter, "READER FIELD!");
+        canvas_draw_str_aligned(canvas, 64, 25, AlignCenter, AlignCenter, T("READER FIELD!"));
         canvas_set_color(canvas, ColorBlack);
     } else {
         canvas_draw_rframe(canvas, 6, 16, 116, 18, 3);
         canvas_set_font(canvas, FontSecondary);
-        canvas_draw_str_aligned(canvas, 64, 25, AlignCenter, AlignCenter, "No reader field");
+        canvas_draw_str_aligned(canvas, 64, 25, AlignCenter, AlignCenter, T("No reader field"));
     }
     canvas_set_font(canvas, FontSecondary);
     if(m->tool == AgToolRfidField && m->field_freq) {
-        snprintf(buf, sizeof(buf), "Seen %lu times  %lu Hz", m->count, m->field_freq);
+        snprintf(buf, sizeof(buf), T("Seen %lu times  %lu Hz"), m->count, m->field_freq);
     } else {
-        snprintf(buf, sizeof(buf), "Seen %lu times", m->count);
+        snprintf(buf, sizeof(buf), T("Seen %lu times"), m->count);
     }
     canvas_draw_str(canvas, 4, 45, buf);
 }
@@ -336,9 +342,9 @@ static void ag_draw_wifi(Canvas* canvas, const AgModel* m) {
     canvas_set_font(canvas, FontSecondary);
     if(m->board_ok) {
         if(m->closest > -127 && m->count) {
-            snprintf(buf, sizeof(buf), "Found %lu  closest %d dBm", m->count, m->closest);
+            snprintf(buf, sizeof(buf), T("Found %lu  closest %d dBm"), m->count, m->closest);
         } else {
-            snprintf(buf, sizeof(buf), "Found %lu", m->count);
+            snprintf(buf, sizeof(buf), T("Found %lu"), m->count);
         }
         canvas_draw_str(canvas, 1, 21, buf);
         ag_draw_lines(canvas, m, 22);
@@ -359,7 +365,7 @@ static void ag_draw_gpio(Canvas* canvas, const AgModel* m) {
             canvas_draw_frame(canvas, x, 25, 12, 10);
         }
     }
-    canvas_draw_str(canvas, 2, 47, m->otg ? "5V pin: ON (OK to turn off)" : "5V pin: off (OK to turn on)");
+    canvas_draw_str(canvas, 2, 47, m->otg ? T("5V pin: ON (OK to turn off)") : T("5V pin: off (OK to turn on)"));
 }
 
 static void ag_draw_sweep(Canvas* canvas, const AgModel* m) {
@@ -370,7 +376,7 @@ static void ag_draw_sweep(Canvas* canvas, const AgModel* m) {
             canvas_draw_str(canvas, 1, y, m->res_level[i] ? "!" : "*");
             canvas_draw_str(canvas, 7, y, m->res[i]);
         } else if(m->stage == i) {
-            canvas_draw_str(canvas, 7, y, "checking...");
+            canvas_draw_str(canvas, 7, y, T("checking..."));
         }
     }
 }
@@ -393,36 +399,36 @@ static void ag_draw_bug(Canvas* canvas, const AgModel* m) {
         if(w) canvas_draw_box(canvas, 4, 26, w, 10);
         if(p) canvas_draw_line(canvas, 4 + p - 1, 24, 4 + p - 1, 37);
         canvas_set_font(canvas, FontSecondary);
-        const char* word = m->bug_now > -50 ? "RIGHT HERE" : m->bug_now > -65 ? "close" : m->bug_now > -78 ? "nearby" : "far";
+        const char* word = m->bug_now > -50 ? T("RIGHT HERE") : m->bug_now > -65 ? T("close") : m->bug_now > -78 ? T("nearby") : T("far");
         snprintf(buf, sizeof(buf), "%d dBm  %s", m->bug_now, word);
         canvas_draw_str_aligned(canvas, 64, 47, AlignCenter, AlignBottom, buf);
         return;
     }
     if(m->sentry)
-        snprintf(buf, sizeof(buf), "Pass %u  New: %u", m->bug_pass, m->sentry_new);
+        snprintf(buf, sizeof(buf), T("Pass %u  New: %u"), m->bug_pass, m->sentry_new);
     else
-        snprintf(buf, sizeof(buf), "Pass %u  %u steps 300-928", m->bug_pass, m->bug_steps);
+        snprintf(buf, sizeof(buf), T("Pass %u  %u steps 300-928"), m->bug_pass, m->bug_steps);
     canvas_draw_str(canvas, 1, 21, buf);
     if(m->bug_pass < 4) {
-        canvas_draw_str(canvas, 1, 33, "Listening on every band.");
-        canvas_draw_str(canvas, 1, 42, "Walk the room slowly.");
+        canvas_draw_str(canvas, 1, 33, T("Listening on every band."));
+        canvas_draw_str(canvas, 1, 42, T("Walk the room slowly."));
         return;
     }
     if(!m->bug_top_n) {
-        canvas_draw_str(canvas, 1, 33, "No always-on signals.");
-        canvas_draw_str(canvas, 1, 42, "Bugs that send nonstop");
-        canvas_draw_str(canvas, 1, 51, "would show up here.");
+        canvas_draw_str(canvas, 1, 33, T("No always-on signals."));
+        canvas_draw_str(canvas, 1, 42, T("Bugs that send nonstop"));
+        canvas_draw_str(canvas, 1, 51, T("would show up here."));
         return;
     }
     for(uint8_t k = 0; k < m->bug_top_n && k < 3; k++) {
         uint32_t f = m->bug_top_f[k];
         bool normal = false;
-        const char* kind = ag_band_kind(f, &normal);
+        const char* kind = T(ag_band_kind(f, &normal));
         if(m->bug_top_mine[k]) {
-            kind = m->bug_top_mine[k] == 2 ? "usual" : "yours";
+            kind = m->bug_top_mine[k] == 2 ? T("usual") : T("yours");
             normal = true;
         }
-        const char* word = m->bug_top_r[k] > -50 ? "here" : m->bug_top_r[k] > -65 ? "close" : m->bug_top_r[k] > -78 ? "near" : "far";
+        const char* word = m->bug_top_r[k] > -50 ? T("here") : m->bug_top_r[k] > -65 ? T("close") : m->bug_top_r[k] > -78 ? T("near") : T("far");
         if(kind[0])
             snprintf(buf, sizeof(buf), "%lu.%lu %d %s", f / 1000000, (f % 1000000) / 100000, m->bug_top_r[k], kind);
         else
@@ -466,7 +472,7 @@ static void ag_tool_draw(Canvas* canvas, void* model) {
     case AgToolIr: {
         char buf[32];
         canvas_set_font(canvas, FontSecondary);
-        snprintf(buf, sizeof(buf), m->tool == AgToolNfcCard ? "Cards checked: %lu" : "Seen: %lu", m->count);
+        snprintf(buf, sizeof(buf), m->tool == AgToolNfcCard ? T("Cards checked: %lu") : T("Seen: %lu"), m->count);
         canvas_draw_str(canvas, 1, 21, buf);
         ag_draw_lines(canvas, m, 22);
         break;
@@ -488,7 +494,7 @@ static void ag_tool_draw(Canvas* canvas, void* model) {
     case AgToolSleeve: {
         char buf[32];
         canvas_set_font(canvas, FontSecondary);
-        snprintf(buf, sizeof(buf), m->tool == AgToolCar ? "Bursts: %lu" : "Tests: %lu", m->count);
+        snprintf(buf, sizeof(buf), m->tool == AgToolCar ? T("Bursts: %lu") : T("Tests: %lu"), m->count);
         canvas_draw_str(canvas, 1, 21, buf);
         ag_draw_lines(canvas, m, 22);
         break;
@@ -502,14 +508,14 @@ static void ag_tool_draw(Canvas* canvas, void* model) {
     if(m->tool == AgToolSubGhz) {
         canvas_set_font(canvas, FontSecondary);
         canvas_draw_line(canvas, 0, 53, 127, 53);
-        canvas_draw_str(canvas, 1, 63, m->ext_radio ? "Ext radio  OK=reset peaks" : "300MHz .. 925MHz  OK=reset");
+        canvas_draw_str(canvas, 1, 63, m->ext_radio ? T("Ext radio  OK=reset peaks") : T("300MHz .. 925MHz  OK=reset"));
     } else if(!(m->tool == AgToolSweep && m->done)) {
         ag_draw_status(canvas, m);
     } else {
         canvas_set_font(canvas, FontSecondary);
         canvas_draw_line(canvas, 0, 53, 127, 53);
         // alternate the result with a reminder about cameras, which use Wi-Fi or Bluetooth
-        canvas_draw_str(canvas, 1, 63, ((m->tick / 30) & 1) ? "Cameras? Use phone Sweep" : m->status);
+        canvas_draw_str(canvas, 1, 63, ((m->tick / 30) & 1) ? T("Cameras? Use phone Sweep") : m->status);
     }
 }
 
@@ -537,7 +543,7 @@ static void ag_tool_enter(void* context) {
             m->wifi_cmd = app->wifi_cmd;
             m->best_rssi = -127;
             m->closest = -127;
-            strlcpy(m->status, "Starting...", AG_LINE_LEN);
+            strlcpy(m->status, T("Starting..."), AG_LINE_LEN);
         },
         true);
     app->worker = furi_thread_alloc_ex("AgWorker", 4096, ag_worker, app);
@@ -562,6 +568,12 @@ static uint32_t ag_tool_previous(void* context) {
 
 // ---------------------------------------------------------------- splash
 
+// the translated words if they fit the space, otherwise the English ones
+static const char* ag_fit(Canvas* canvas, const char* en, uint16_t width) {
+    const char* t = T(en);
+    return canvas_string_width(canvas, t) <= width ? t : en;
+}
+
 static void ag_splash_draw(Canvas* canvas, void* model) {
     UNUSED(model);
     canvas_clear(canvas);
@@ -573,8 +585,8 @@ static void ag_splash_draw(Canvas* canvas, void* model) {
     canvas_draw_str(canvas, 59, 9, "ACRES");
     canvas_draw_str(canvas, 59, 19, "GUARDIAN");
     canvas_set_font(canvas, FontSecondary);
-    canvas_draw_str(canvas, 59, 30, "Welcome all.");
-    canvas_draw_str(canvas, 59, 39, "World peace.");
+    canvas_draw_str(canvas, 59, 30, ag_fit(canvas, "Welcome all.", 68));
+    canvas_draw_str(canvas, 59, 39, ag_fit(canvas, "World peace.", 68));
     const char* by = canvas_string_width(canvas, "H.E. Alex Judah") <= 68 ? "H.E. Alex Judah" :
                                                                           "H.E. A. Judah";
     canvas_draw_str(canvas, 59, 49, by);
@@ -586,8 +598,8 @@ static void ag_splash_draw(Canvas* canvas, void* model) {
     canvas_draw_str(canvas, 46, 13, "ACRES");
     canvas_draw_str(canvas, 46, 25, "GUARDIAN");
     canvas_set_font(canvas, FontSecondary);
-    canvas_draw_str(canvas, 46, 37, "Welcome all.");
-    canvas_draw_str(canvas, 46, 47, "World peace.");
+    canvas_draw_str(canvas, 46, 37, ag_fit(canvas, "Welcome all.", 81));
+    canvas_draw_str(canvas, 46, 47, ag_fit(canvas, "World peace.", 81));
     canvas_draw_str_aligned(canvas, 64, 63, AlignCenter, AlignBottom, "by H.E. Alex Judah  v" AG_VERSION);
 #endif
 }
@@ -788,6 +800,20 @@ static void ag_show_text(AgApp* app, const char* text, bool focus_end) {
     view_dispatcher_switch_to_view(app->vd, AgViewText);
 }
 
+static void ag_show_about(AgApp* app) {
+    furi_string_set(app->text_buf, ag_about_text);
+    const char* extra = ag_about_extra_lang();
+    if(extra) {
+        furi_string_cat_str(app->text_buf, "\n");
+        furi_string_cat_str(app->text_buf, extra);
+    }
+    text_box_reset(app->text);
+    text_box_set_font(app->text, TextBoxFontText);
+    text_box_set_text(app->text, furi_string_get_cstr(app->text_buf));
+    text_box_set_focus(app->text, TextBoxFocusStart);
+    view_dispatcher_switch_to_view(app->vd, AgViewText);
+}
+
 static void ag_show_log(AgApp* app) {
     furi_string_reset(app->text_buf);
     File* file = storage_file_alloc(app->storage);
@@ -796,7 +822,7 @@ static void ag_show_log(AgApp* app) {
         uint64_t size = storage_file_size(file);
         if(size > 2400) {
             storage_file_seek(file, size - 2400, true);
-            furi_string_cat_str(app->text_buf, "(older lines on SD card)\n");
+            furi_string_cat_str(app->text_buf, T("(older lines on SD card)\n"));
         }
         char buf[65];
         size_t got;
@@ -809,7 +835,7 @@ static void ag_show_log(AgApp* app) {
     storage_file_close(file);
     storage_file_free(file);
     if(!any) {
-        furi_string_set(app->text_buf, "No findings yet.\n\nRun a tool and anything it\nnotices is saved here.\n");
+        furi_string_set(app->text_buf, T("No findings yet.\n\nRun a tool and anything it\nnotices is saved here.\n"));
     }
     text_box_reset(app->text);
     text_box_set_font(app->text, TextBoxFontText);
@@ -823,6 +849,97 @@ static void ag_show_log(AgApp* app) {
 static void ag_start_tool(AgApp* app, AgTool tool) {
     app->tool = tool;
     view_dispatcher_switch_to_view(app->vd, AgViewTool);
+}
+
+static void ag_menu_callback(void* context, uint32_t index);
+static void ag_wifi_menu_callback(void* context, uint32_t index);
+
+static const struct {
+    const char* label;
+    uint32_t item;
+} ag_menu_items[] = {
+    {"Quick Sweep (start here)", AgMenuSweep},
+    {"Bug Sweep: all bands", AgMenuBug},
+    {"Sentry Mode", AgMenuSentry},
+    {"Spectrum", AgMenuSpectrum},
+    {"Car Check", AgMenuCar},
+    {"Sub-GHz Monitor", AgMenuSubGhz},
+    {"NFC Reader Detect", AgMenuNfcField},
+    {"125kHz Reader Detect", AgMenuRfidField},
+    {"Check My NFC Card", AgMenuNfcCard},
+    {"Sleeve Test", AgMenuSleeve},
+    {"IR Watch", AgMenuIr},
+    {"Wi-Fi, BT & Camera >", AgMenuWifi},
+    {"GPIO & 5V Power", AgMenuGpio},
+    {"Findings Log", AgMenuLog},
+    {"Clear Findings Log", AgMenuClearLog},
+    {"Settings & Language", AgMenuSettings},
+    {"Help & Limits", AgMenuHelp},
+    {"About", AgMenuAbout},
+};
+
+// (re)builds both menus in the chosen language
+static void ag_build_menus(AgApp* app) {
+    submenu_reset(app->menu);
+    submenu_set_header(app->menu, "ACRES Guardian");
+    for(size_t i = 0; i < COUNT_OF(ag_menu_items); i++) {
+        submenu_add_item(app->menu, T(ag_menu_items[i].label), ag_menu_items[i].item, ag_menu_callback, app);
+    }
+    submenu_reset(app->wifi_menu);
+    submenu_set_header(app->wifi_menu, T("Boards on the GPIO"));
+    for(size_t i = 0; i < ag_wifi_command_count; i++) {
+        submenu_add_item(app->wifi_menu, T(ag_wifi_commands[i].label), i, ag_wifi_menu_callback, app);
+    }
+}
+
+// ---------------------------------------------------------------- settings
+
+static void ag_dialog_texts(AgApp* app) {
+    dialog_ex_set_header(app->confirm, T("Clear findings log?"), 64, 10, AlignCenter, AlignCenter);
+    dialog_ex_set_text(
+        app->confirm, T("This deletes the saved\nlist of findings."), 64, 32, AlignCenter, AlignCenter);
+    dialog_ex_set_left_button_text(app->confirm, T("Keep"));
+    dialog_ex_set_right_button_text(app->confirm, T("Clear"));
+}
+
+static void ag_settings_build(AgApp* app);
+
+static void ag_set_lang(VariableItem* item) {
+    AgApp* app = variable_item_get_context(item);
+    ag_lang = variable_item_get_current_value_index(item);
+    ag_settings_save(app->storage);
+    ag_build_menus(app);
+    ag_dialog_texts(app);
+    view_dispatcher_send_custom_event(app->vd, AgEventSettingsRebuild);
+}
+
+static void ag_set_region(VariableItem* item) {
+    AgApp* app = variable_item_get_context(item);
+    ag_region = variable_item_get_current_value_index(item);
+    ag_region_apply();
+    ag_settings_save(app->storage);
+    variable_item_set_current_value_text(item, T(ag_region_name(ag_region)));
+}
+
+static void ag_set_alerts(VariableItem* item) {
+    AgApp* app = variable_item_get_context(item);
+    ag_alerts_mode = variable_item_get_current_value_index(item);
+    ag_settings_save(app->storage);
+    variable_item_set_current_value_text(item, T(ag_alerts_name(ag_alerts_mode)));
+    if(ag_alerts_mode == AgAlertsFull) notification_message(app->notif, &sequence_single_vibro);
+}
+
+static void ag_settings_build(AgApp* app) {
+    variable_item_list_reset(app->settings);
+    VariableItem* it = variable_item_list_add(app->settings, T("Language"), AgLangCount, ag_set_lang, app);
+    variable_item_set_current_value_index(it, ag_lang);
+    variable_item_set_current_value_text(it, ag_lang_name(ag_lang));
+    it = variable_item_list_add(app->settings, T("Region"), AgRegionCount, ag_set_region, app);
+    variable_item_set_current_value_index(it, ag_region);
+    variable_item_set_current_value_text(it, T(ag_region_name(ag_region)));
+    it = variable_item_list_add(app->settings, T("Alerts"), AgAlertsCount, ag_set_alerts, app);
+    variable_item_set_current_value_index(it, ag_alerts_mode);
+    variable_item_set_current_value_text(it, T(ag_alerts_name(ag_alerts_mode)));
 }
 
 static void ag_menu_callback(void* context, uint32_t index) {
@@ -874,10 +991,13 @@ static void ag_menu_callback(void* context, uint32_t index) {
         view_dispatcher_switch_to_view(app->vd, AgViewConfirm);
         break;
     case AgMenuHelp:
-        ag_show_text(app, ag_help_text, false);
+        ag_show_text(app, ag_help_text_lang() ? ag_help_text_lang() : ag_help_text, false);
+        break;
+    case AgMenuSettings:
+        view_dispatcher_switch_to_view(app->vd, AgViewSettings);
         break;
     case AgMenuAbout:
-        ag_show_text(app, ag_about_text, false);
+        ag_show_about(app);
         break;
     default:
         break;
@@ -933,6 +1053,11 @@ static bool ag_custom_event(void* context, uint32_t event) {
     case AgEventClearLogNo:
         view_dispatcher_switch_to_view(app->vd, AgViewMenu);
         return true;
+    case AgEventSettingsRebuild:
+        // new language: redraw the settings screen in it, keep the cursor on Language
+        ag_settings_build(app);
+        variable_item_list_set_selected_item(app->settings, 0);
+        return true;
     default:
         return false;
     }
@@ -982,33 +1107,14 @@ static AgApp* ag_alloc(void) {
 
     // main menu
     app->menu = submenu_alloc();
-    submenu_set_header(app->menu, "ACRES Guardian");
-    submenu_add_item(app->menu, "Quick Sweep (start here)", AgMenuSweep, ag_menu_callback, app);
-    submenu_add_item(app->menu, "Bug Sweep: all bands", AgMenuBug, ag_menu_callback, app);
-    submenu_add_item(app->menu, "Sentry Mode", AgMenuSentry, ag_menu_callback, app);
-    submenu_add_item(app->menu, "Spectrum", AgMenuSpectrum, ag_menu_callback, app);
-    submenu_add_item(app->menu, "Car Check", AgMenuCar, ag_menu_callback, app);
-    submenu_add_item(app->menu, "Sub-GHz Monitor", AgMenuSubGhz, ag_menu_callback, app);
-    submenu_add_item(app->menu, "NFC Reader Detect", AgMenuNfcField, ag_menu_callback, app);
-    submenu_add_item(app->menu, "125kHz Reader Detect", AgMenuRfidField, ag_menu_callback, app);
-    submenu_add_item(app->menu, "Check My NFC Card", AgMenuNfcCard, ag_menu_callback, app);
-    submenu_add_item(app->menu, "Sleeve Test", AgMenuSleeve, ag_menu_callback, app);
-    submenu_add_item(app->menu, "IR Watch", AgMenuIr, ag_menu_callback, app);
-    submenu_add_item(app->menu, "Wi-Fi, BT & Camera >", AgMenuWifi, ag_menu_callback, app);
-    submenu_add_item(app->menu, "GPIO & 5V Power", AgMenuGpio, ag_menu_callback, app);
-    submenu_add_item(app->menu, "Findings Log", AgMenuLog, ag_menu_callback, app);
-    submenu_add_item(app->menu, "Clear Findings Log", AgMenuClearLog, ag_menu_callback, app);
-    submenu_add_item(app->menu, "Help & Limits", AgMenuHelp, ag_menu_callback, app);
-    submenu_add_item(app->menu, "About", AgMenuAbout, ag_menu_callback, app);
+    app->wifi_menu = submenu_alloc();
+    ag_settings_load(app->storage);
+    ag_build_menus(app);
     view_set_previous_callback(submenu_get_view(app->menu), ag_exit);
     view_dispatcher_add_view(app->vd, AgViewMenu, submenu_get_view(app->menu));
 
     // Wi-Fi & Bluetooth board menu
-    app->wifi_menu = submenu_alloc();
-    submenu_set_header(app->wifi_menu, "Boards on the GPIO");
-    for(size_t i = 0; i < ag_wifi_command_count; i++) {
-        submenu_add_item(app->wifi_menu, ag_wifi_commands[i].label, i, ag_wifi_menu_callback, app);
-    }
+    ag_build_menus(app);
     view_set_previous_callback(submenu_get_view(app->wifi_menu), ag_to_menu);
     view_dispatcher_add_view(app->vd, AgViewWifiMenu, submenu_get_view(app->wifi_menu));
 
@@ -1030,15 +1136,17 @@ static AgApp* ag_alloc(void) {
 
     // clear log confirmation
     app->confirm = dialog_ex_alloc();
-    dialog_ex_set_header(app->confirm, "Clear findings log?", 64, 10, AlignCenter, AlignCenter);
-    dialog_ex_set_text(
-        app->confirm, "This deletes the saved\nlist of findings.", 64, 32, AlignCenter, AlignCenter);
-    dialog_ex_set_left_button_text(app->confirm, "Keep");
-    dialog_ex_set_right_button_text(app->confirm, "Clear");
+    ag_dialog_texts(app);
     dialog_ex_set_context(app->confirm, app);
     dialog_ex_set_result_callback(app->confirm, ag_confirm_callback);
     view_set_previous_callback(dialog_ex_get_view(app->confirm), ag_to_menu);
     view_dispatcher_add_view(app->vd, AgViewConfirm, dialog_ex_get_view(app->confirm));
+
+    // settings: language, region, alerts
+    app->settings = variable_item_list_alloc();
+    ag_settings_build(app);
+    view_set_previous_callback(variable_item_list_get_view(app->settings), ag_to_menu);
+    view_dispatcher_add_view(app->vd, AgViewSettings, variable_item_list_get_view(app->settings));
 
     view_dispatcher_attach_to_gui(app->vd, app->gui, ViewDispatcherTypeFullscreen);
     return app;
@@ -1051,6 +1159,8 @@ static void ag_free(AgApp* app) {
     view_dispatcher_remove_view(app->vd, AgViewTool);
     view_dispatcher_remove_view(app->vd, AgViewText);
     view_dispatcher_remove_view(app->vd, AgViewConfirm);
+    view_dispatcher_remove_view(app->vd, AgViewSettings);
+    variable_item_list_free(app->settings);
     view_free(app->splash);
     submenu_free(app->menu);
     submenu_free(app->wifi_menu);

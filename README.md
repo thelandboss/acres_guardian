@@ -10,7 +10,7 @@ Made by H.E. Alex Judah (Alex Ben Judah) with Anthropic. With thanks to HaShem, 
 
 1. **Quick Sweep (start here):** one press checks Sub-GHz, NFC readers, 125 kHz readers and infrared in about 18 seconds, then shows what it checked. Cameras use Wi-Fi or Bluetooth, so the phone sweep or the Wi-Fi board covers them.
 2. **Bug Sweep: all bands:** steps through 300-348, 387-464 and 779-928 MHz in 0.5 MHz steps, lists signals that stay on nearly all the time (like a hidden audio bug), and locks onto the strongest with a hotter-colder bar and clicks. AM and FM broadcast are outside the Flipper's radio.
-3. **Sub-GHz Monitor:** live signal bars on 12 bands (300, 303.875, 310, 315, 318, 390, 418, 433.92, 434.42, 868.35, 915, 925 MHz). Uses an external CC1101 module when one is plugged in. Alerts on a strong signal and on a possible jammer (many bands loud at once for several seconds).
+3. **Sub-GHz Monitor:** live signal bars on 12 bands. Americas: 300, 303.875, 310, 315, 318, 390, 418, 433.92, 434.42, 868.35, 915, 925 MHz. Europe/UK: 315, 390, 433.075, 433.42, 433.92, 434.42, 434.775, 446, 868, 868.35, 868.95, 869.85 MHz. Uses an external CC1101 module when one is plugged in. Alerts on a strong signal and on a possible jammer (many bands loud at once for several seconds).
 4. **NFC Reader Detect:** alerts when a 13.56 MHz reader field is near the Flipper's back.
 5. **125kHz Reader Detect:** alerts when a 125 kHz (RFID) reader field is near, and shows its frequency.
 6. **Check My NFC Card:** hold your own card to the Flipper to see which card types answer. Read only, nothing is saved or copied.
@@ -20,8 +20,9 @@ Made by H.E. Alex Judah (Alex Ben Judah) with Anthropic. With thanks to HaShem, 
    - AirTag trackers, Smart glasses (Meta), Card skimmers (BT), Flock cameras, Other Flippers, All Bluetooth
    - Camera board motion: an AI-Thinker ESP32-CAM running `camera_board/guardian_camera.ino`. Wiring: 5V to pin 1, GND to pin 8, camera U0T to pin 14 (RX), camera U0R to pin 13 (TX). Motion alerts, vibrates and logs; snapshots stay on the camera's SD card. Not yet tried on real hardware.
 9. **GPIO & 5V Power:** live level of the 8 GPIO pins (read only, pull-down) and a 5V power switch. Pins and power go back to how they were when you leave.
-10. **Findings Log / Clear Findings Log:** every alert is saved with date and time to `/ext/apps_data/acres_guardian/findings.log`.
-11. **Help & Limits** and **About**.
+10. **Findings Log / Clear Findings Log:** every alert is saved with date and time to `/ext/apps_data/acres_guardian/findings.log`. Log lines stay in English so the phone companion can read them.
+11. **Settings & Language:** Language (English, Espanol, Francais, Portugues), Region (Americas, or Europe/UK with 433.075-434.775, PMR446 and 868 MHz channels and EU band names) and Alerts (buzz+light, light only, silent). Saved to `/ext/apps_data/acres_guardian/settings.txt`.
+12. **Help & Limits** and **About**.
 
 ## Hardware notes
 

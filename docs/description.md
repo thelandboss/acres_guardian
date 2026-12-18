@@ -11,7 +11,7 @@ An ACRES NYC app: a free, listen-only defense scanner for Flipper Zero. One clea
 - **Sentry Mode:** leave the Flipper in a room. It learns what's normally on, then logs and buzzes for any new always-on signal while you're out.
 - **Spectrum:** a live picture of every band the radio hears, with peak marks.
 - **Car Check:** with every phone off, listens on the bands phones and cellular GPS trackers send on, to help find a hidden tracker in a car.
-- **Sub-GHz Monitor:** live signal strength on 12 common bands from 300 to 925 MHz, with a possible jamming alert.
+- **Sub-GHz Monitor:** live signal strength on 12 common bands for your region (Americas or Europe/UK), with a possible jamming alert.
 - **NFC Reader Detect and 125kHz Reader Detect:** alerts you when a card reader field is close, which helps you spot hidden readers.
 - **Check My NFC Card:** checks your own cards one at a time, says when each one is done and how easy its card type is to copy. Read only.
 - **Sleeve Test:** reads your own card bare, then inside your sleeve or wallet, and tells you whether it really blocks. Read only.
@@ -20,6 +20,7 @@ An ACRES NYC app: a free, listen-only defense scanner for Flipper Zero. One clea
 - **Camera board motion:** with an ESP32-CAM running the free Guardian camera sketch (included), alerts, vibrates and logs when the camera sees motion, and saves snapshots to the camera's own SD card. For watching your own space only.
 - **GPIO and 5V Power:** shows pin levels and switches 5V power for add-on boards.
 - **Findings Log:** every alert is time stamped and saved to the SD card.
+- **Settings & Language:** English, Spanish, French or Portuguese; Region (Americas or Europe/UK) picks the Sub-GHz channels and band names for where you are; Alerts can buzz and light, light only, or stay silent for a quiet sweep.
 
 ## Companion app
 

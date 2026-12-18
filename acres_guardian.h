@@ -12,13 +12,15 @@
 #include <gui/modules/submenu.h>
 #include <gui/modules/text_box.h>
 #include <gui/modules/dialog_ex.h>
+#include <gui/modules/variable_item_list.h>
 #include <notification/notification.h>
 #include <notification/notification_messages.h>
 #include <storage/storage.h>
 
-#define AG_VERSION   "1.6"
+#define AG_VERSION   "1.7"
 
 #include "ag_config.h"
+#include "ag_lang.h"
 #define AG_TAG       "AcresGuardian"
 #define AG_LOG_PATH  APP_DATA_PATH("findings.log")
 #define AG_ALERTS_PATH APP_DATA_PATH("alerts.txt") // written by the phone: alert strength and signals marked as yours
@@ -37,6 +39,7 @@ typedef enum {
     AgViewTool,
     AgViewText,
     AgViewConfirm,
+    AgViewSettings,
 } AgView;
 
 typedef enum {
@@ -74,12 +77,14 @@ typedef enum {
     AgMenuCar,
     AgMenuSleeve,
     AgMenuSpectrum,
+    AgMenuSettings,
 } AgMenuItem;
 
 typedef enum {
     AgEventSplashDone = 1000,
     AgEventClearLogYes,
     AgEventClearLogNo,
+    AgEventSettingsRebuild,
 } AgCustomEvent;
 
 typedef struct {
@@ -92,7 +97,7 @@ typedef struct {
 
 extern const AgWifiCommand ag_wifi_commands[];
 extern const size_t ag_wifi_command_count;
-extern const uint32_t ag_sub_freqs[AG_SUB_FREQS];
+extern uint32_t ag_sub_freqs[AG_SUB_FREQS]; // set by the Region setting (ag_lang.c)
 
 typedef struct {
     AgTool tool;
@@ -155,6 +160,7 @@ typedef struct {
     View* tool_view;
     TextBox* text;
     DialogEx* confirm;
+    VariableItemList* settings;
     NotificationApp* notif;
     Storage* storage;
     FuriString* text_buf;
@@ -191,7 +197,7 @@ void ag_push_line(AgApp* app, const char* line);
 void ag_alert(AgApp* app, uint8_t level, const char* tool, const char* text);
 void ag_log(AgApp* app, const char* tool, const char* text);
 bool ag_wait(AgApp* app, uint32_t ms);
-// what usually sends on a frequency (US bands); *normal is true for towers and other fixed infrastructure
+// what usually sends on a frequency (for the chosen region); *normal is true for towers and other fixed infrastructure
 const char* ag_band_kind(uint32_t f, bool* normal);
 
 // tools (ag_tools.c / ag_wifi.c)
