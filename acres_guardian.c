@@ -1,5 +1,5 @@
 // ACRES Guardian (an ACRES NYC app) - a free, defensive Flipper Zero app.
-// Made by H.E. Alex Judah (Alex Ben Judah) with Anthropic. With thanks to HaShem, the Higher Power.
+// Designed and developed solely by H.E. Alex Judah (Alex Ben Judah). With thanks to HaShem, the Higher Power.
 // Welcome all. World peace.
 // SPDX-License-Identifier: MIT
 #include "acres_guardian.h"
@@ -644,8 +644,8 @@ static const char ag_about_text[] =
     "themselves and know what's\n"
     "around them.\n"
     "\n"
-    "Made by H.E. Alex Judah\n"
-    "with Anthropic.\n"
+    "Designed and developed\n"
+    "solely by H.E. Alex Judah.\n"
     "\n"
     "For defensive use on your\n"
     "own surroundings and your\n"

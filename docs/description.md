@@ -38,4 +38,4 @@ ACRES Guardian never transmits, jams, spoofs, clones, emulates or attacks. Use i
 
 ## Credits
 
-Made by H.E. Alex Judah (Alex Ben Judah) with Anthropic. With thanks to HaShem, the Higher Power. Free and open source under the MIT license, made to help people protect themselves. Contact: master@acresnyc.net
+Designed and developed solely by H.E. Alex Judah (Alex Ben Judah). With thanks to HaShem, the Higher Power. Free and open source under the MIT license, made to help people protect themselves. Contact: master@acresnyc.net

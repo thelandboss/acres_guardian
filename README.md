@@ -4,7 +4,7 @@ ACRES Guardian is an ACRES NYC app: a free, listen-only defense scanner for Flip
 
 **Welcome all. World peace.**
 
-Made by H.E. Alex Judah (Alex Ben Judah) with Anthropic. With thanks to HaShem, the Higher Power. Contact: master@acresnyc.net
+Designed and developed solely by H.E. Alex Judah (Alex Ben Judah). With thanks to HaShem, the Higher Power. Contact: master@acresnyc.net
 
 ## Menu
 

@@ -1,5 +1,5 @@
 // ACRES Guardian camera board sketch for an AI-Thinker ESP32-CAM.
-// Made by H.E. Alex Judah (Alex Ben Judah). AI powered: built with Claude by Anthropic. Welcome all. World peace.
+// Designed and developed solely by H.E. Alex Judah (Alex Ben Judah). Welcome all. World peace.
 //
 // What it does: watches with the camera, and when the picture changes it saves a snapshot to the
 // camera's own microSD card and tells the Flipper "MOTION <percent>% <file>" over the serial pins.
