@@ -1,0 +1,27 @@
+name: Build Flipper app
+on:
+  push:
+    branches: [main, "guardian-*"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Build with the current release SDK
+        run: |
+          python3 -m pip install --upgrade ufbt
+          ufbt update --channel=release
+          ufbt
+      - name: Keep the built app on the fap-build branch
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          mkdir /tmp/out && cp dist/acres_guardian.fap /tmp/out/ && echo "$GITHUB_SHA" > /tmp/out/BUILT_FROM && cd /tmp/out
+          git init -q -b fap-build && git add .
+          git -c user.name=build-bot -c user.email=build-bot@users.noreply.github.com commit -qm "Build from ${GITHUB_SHA}"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" fap-build
