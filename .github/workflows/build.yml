@@ -17,11 +17,17 @@ jobs:
           python3 -m pip install --upgrade ufbt
           ufbt update --channel=release
           ufbt
+      - name: Check the catalog submission with the catalog's own tool
+        run: |
+          git clone -q --depth 1 -b thelandboss/acres_guardian_1.7 https://github.com/thelandboss/flipper-application-catalog.git /tmp/cat || exit 0
+          cd /tmp/cat && python3 -m pip install -q -r tools/requirements.txt
+          (python3 tools/bundle.py --nolint applications/Tools/acres_guardian/manifest.yml /tmp/bundle.zip && echo RESULT_OK) > /tmp/catalog-check.txt 2>&1 || true
+          tail -20 /tmp/catalog-check.txt
       - name: Keep the built app on the fap-build branch
         env:
           TOKEN: ${{ github.token }}
         run: |
-          mkdir /tmp/out && cp dist/acres_guardian.fap /tmp/out/ && echo "$GITHUB_SHA" > /tmp/out/BUILT_FROM && cd /tmp/out
+          mkdir /tmp/out && cp dist/acres_guardian.fap /tmp/out/ && (cp /tmp/catalog-check.txt /tmp/out/ || true) && echo "$GITHUB_SHA" > /tmp/out/BUILT_FROM && cd /tmp/out
           git init -q -b fap-build && git add .
           git -c user.name=build-bot -c user.email=build-bot@users.noreply.github.com commit -qm "Build from ${GITHUB_SHA}"
           git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" fap-build
