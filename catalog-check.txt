@@ -1,0 +1,22 @@
+13:47:21.175 [I] Deploying SDK for f7
+13:47:21.175 [I] Fetching version info for UpdateChannel.RELEASE from https://update.flipperzero.one/firmware/directory.json
+13:47:21.257 [I] Using version: 1.5.1
+13:47:21.257 [I] uFBT SDK dir: /home/runner/.ufbt/current
+13:47:21.257 [I] SDK is up-to-date
+13:47:21.334 [I] Working in '/tmp/tmprhfyo5sg'
+13:47:21.336 [I] Loaded app manifest from applications/Tools/acres_guardian/manifest.yml
+13:47:21.336 [I] Cloning https://github.com/thelandboss/acres_guardian.git to /tmp/tmpfu6g9qrs
+Cloning into '/tmp/tmpfu6g9qrs'...
+13:47:21.578 [I] Cloned. Checking out commit 20a1d8380af0582f46a37dfd2c1c855dac29870d
+HEAD is now at 20a1d83 Quick Sweep: clean result ends with a green blink, no sound; build workflow
+13:47:21.581 [I] Checked out. Updating submodules
+13:47:21.602 [I] Moving /tmp/tmpfu6g9qrs to /tmp/tmprhfyo5sg/code
+13:47:21.602 [I] Building
+13:47:22.046 [I] Value for 'icon' is empty in YAML. Using value 'icon.png' from FAM.
+13:47:22.046 [W] Value in YAML for 'short_description' is different from value in FAM: 'Free defensive scanner. Finds nearby radio transmitters, possible jamming, NFC and 125 kHz card readers, IR remotes, and with an ESP32 Marauder board trackers, skimmers and drones. Listens only.' / 'Free defensive scanner. Finds nearby radio transmitters, possible jamming, NFC and 125 kHz card readers, IR remotes, and (with an ESP32 Marauder board) trackers, smart glasses, card skimmers, drones and Wi-Fi attacks. Listens only.'. Using value from YAML.
+13:47:22.046 [I] Value for 'targets' is empty in YAML. Using value '['all']' from FAM.
+13:47:22.046 [I] Including changelog from file /tmp/tmprhfyo5sg/code/docs/changelog.md
+13:47:22.046 [I] Including description from file /tmp/tmprhfyo5sg/code/docs/description.md
+13:47:22.072 [I] Saving updated manifest with skip_source_code=False
+13:47:22.083 [I] Bundle created: /tmp/bundle.zip
+RESULT_OK
