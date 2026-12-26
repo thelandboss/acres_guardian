@@ -2,7 +2,7 @@ sourcecode:
   type: git
   location:
     origin: https://github.com/thelandboss/acres_guardian.git
-    commit_sha: 20a1d8380af0582f46a37dfd2c1c855dac29870d
+    commit_sha: 81037a340c2e7d18447a07403e3263dad9ecf16f
 screenshots:
   - screenshots/ss0.png
   - screenshots/ss1.png
@@ -15,5 +15,5 @@ description: "@./docs/description.md"
 name: ACRES Guardian
 id: acres_guardian
 category: Tools
-version: "1.7"
+version: "1.11"
 author: H.E. Alex Judah
